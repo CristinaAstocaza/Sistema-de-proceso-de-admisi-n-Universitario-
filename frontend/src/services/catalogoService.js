@@ -1,9 +1,18 @@
 import apiClient from "@/api/apiClient";
+import { DEMO_MODE, isDemoAuth } from "@/config/demoConfig";
+import { getDemoCarreras } from "@/data/demoData";
+
+const demoFallbackActivo = () => DEMO_MODE && isDemoAuth();
 
 const catalogoService = {
   listarCarreras: async () => {
-    const { data } = await apiClient.get("/api/carreras");
-    return data;
+    try {
+      const { data } = await apiClient.get("/api/carreras");
+      return data;
+    } catch (error) {
+      if (demoFallbackActivo()) return getDemoCarreras();
+      throw error;
+    }
   },
 
   crearCarrera: async (payload) => {

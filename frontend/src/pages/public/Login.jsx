@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import apiClient from "@/api/apiClient";
 import logoSanLuis from "@/assets/logo-sanluis.png";
+import { DEMO_CREDENTIALS, DEMO_MODE } from "@/config/demoConfig";
 
 const Login = () => {
   const [username, setUsername] = useState("");
@@ -24,6 +25,12 @@ const Login = () => {
       setCargando(true);
       setError("");
 
+      if (DEMO_MODE && username.trim().toLowerCase() === DEMO_CREDENTIALS.email.toLowerCase() && password === DEMO_CREDENTIALS.password) {
+        localStorage.setItem("auth_user", JSON.stringify({ username: DEMO_CREDENTIALS.email, rol: "ADMIN_DEMO", demo: true }));
+        navigate("/nuevo-proceso", { replace: true });
+        return;
+      }
+
       const { data } = await apiClient.post("/api/auth/login", {
         username: username.trim(),
         password,
@@ -32,7 +39,11 @@ const Login = () => {
       localStorage.setItem("auth_user", JSON.stringify(data));
       navigate("/gestion-procesos", { replace: true });
     } catch (err) {
-      setError(err?.message || "No se pudo iniciar sesión");
+      if (DEMO_MODE) {
+        setError(`No se pudo iniciar sesión con backend. Para probar el portafolio usa ${DEMO_CREDENTIALS.email} / ${DEMO_CREDENTIALS.password}.`);
+      } else {
+        setError(err?.message || "No se pudo iniciar sesión");
+      }
     } finally {
       setCargando(false);
     }
@@ -69,6 +80,14 @@ const Login = () => {
           </div>
         ) : null}
 
+        {DEMO_MODE ? (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-200">
+            <p className="font-bold">Acceso demo para portafolio</p>
+            <p>Correo: <span className="font-mono">{DEMO_CREDENTIALS.email}</span></p>
+            <p>Contraseña: <span className="font-mono">{DEMO_CREDENTIALS.password}</span></p>
+          </div>
+        ) : null}
+
         <form onSubmit={handleLogin} className="space-y-10">
           <div className="space-y-5">
             <div className="space-y-1.5">
@@ -77,7 +96,7 @@ const Login = () => {
               </label>
               <Input
                 type="text"
-                placeholder="admin"
+                placeholder={DEMO_MODE ? DEMO_CREDENTIALS.email : "admin"}
                 className={`${inputClases} h-14 text-lg`}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -91,7 +110,7 @@ const Login = () => {
               </label>
               <Input
                 type="password"
-                placeholder="••••••••••"
+                placeholder={DEMO_MODE ? DEMO_CREDENTIALS.password : "••••••••••"}
                 className={`${inputClases} h-14 text-lg`}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

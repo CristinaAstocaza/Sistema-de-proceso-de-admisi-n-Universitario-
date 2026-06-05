@@ -1,9 +1,17 @@
 import apiClient from "@/api/apiClient";
+import { DEMO_MODE, isDemoAuth } from "@/config/demoConfig";
+
+const demoFallbackActivo = () => DEMO_MODE && isDemoAuth();
 
 const observacionService = {
   listarIncidencias: async (procesoId) => {
-    const { data } = await apiClient.get(`/api/procesos/${procesoId}/incidencias`);
-    return data;
+    try {
+      const { data } = await apiClient.get(`/api/procesos/${procesoId}/incidencias`);
+      return data;
+    } catch (error) {
+      if (demoFallbackActivo()) return [];
+      throw error;
+    }
   },
 
   resolverIncidencia: async (incidenciaId, payload) => {

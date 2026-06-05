@@ -23,7 +23,10 @@ import {
   History,
   FileDown,
   Search,
+  Download,
 } from "lucide-react";
+import { DEMO_MODE, isDemoAuth } from "@/config/demoConfig";
+import { demoDbfFiles } from "@/data/demoData";
 
 const secciones = ["procesos", "resultados", "historial", "exportacion"];
 const PAGE_SIZE_RESULTADOS = 10;
@@ -47,9 +50,10 @@ const GestionProcesos = () => {
   const [codigoDetalle, setCodigoDetalle] = useState("");
   const [modalAjuste, setModalAjuste] = useState({ abierto: false, codigo: "", form: { correctas: "", incorrectas: "", blancas: "", puntaje: "", estado: "", observacion: "", motivo: "" } });
   const [auditoria, setAuditoria] = useState([]);
-  const [incidencias, setIncidencias] = useState([]);
+  const [, setIncidencias] = useState([]);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+  const demoActivo = DEMO_MODE && isDemoAuth();
 
   const [estadoCargas, setEstadoCargas] = useState({
     identifi: false,
@@ -160,6 +164,24 @@ const GestionProcesos = () => {
     setArchivosDbf((prev) => ({ ...prev, [tipo]: archivo }));
   };
 
+  const descargarArchivoDemo = async (archivoDemo) => {
+    const response = await fetch(archivoDemo.url);
+    if (!response.ok) {
+      setError(`No se pudo descargar ${archivoDemo.filename} desde public/demo-dbf/.`);
+      return;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = archivoDemo.filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setMensaje(`Archivo demo ${archivoDemo.filename} descargado.`);
+  };
+
   const registrarCarga = async (tipo) => {
     const archivo = archivosDbf[tipo];
     if (!archivo) {
@@ -191,11 +213,23 @@ const GestionProcesos = () => {
     estadoCargas.claves;
 
   const procesarExamen = async () => {
+    const faltantes = [
+      !estadoCargas.identifi ? "IDENTIFI.DBF" : null,
+      !estadoCargas.respuest ? "RESPUEST.DBF" : null,
+      !estadoCargas.claves ? "CLAVES.DBF" : null,
+    ].filter(Boolean);
+
+    if (faltantes.length > 0) {
+      setError(`Faltan archivos obligatorios antes de procesar: ${faltantes.join(", ")}.`);
+      return;
+    }
+
     try {
       setError("");
       await omrService.procesar(procesoId);
       await omrService.generarReporte(procesoId);
-      setMensaje("Proceso OMR ejecutado");
+      setMensaje(demoActivo ? "Proceso OMR demo ejecutado con ranking, puntajes y reportes simulados." : "Proceso OMR ejecutado");
+      if (demoActivo) setSeccionActiva("resultados");
       if (seccionActiva === "resultados") {
         await cargarResultados();
       }
@@ -473,6 +507,7 @@ const GestionProcesos = () => {
       <div className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Módulo principal</p>
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Gestión de Procesos</h2>
+        {demoActivo ? <p className="text-sm font-medium text-indigo-600 dark:text-indigo-300">Modo demo activo: el flujo puede probarse sin backend.</p> : null}
       </div>
 
       {mensaje ? <p className="text-sm text-emerald-600 dark:text-emerald-400">{mensaje}</p> : null}
@@ -574,6 +609,23 @@ const GestionProcesos = () => {
               <FileSpreadsheet className="h-5 w-5 text-cyan-400" />
               <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">Carga de Archivos DBF</h3>
             </div>
+            {demoActivo ? (
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+                <h4 className="text-lg font-bold text-indigo-900 dark:text-indigo-200">Archivos de prueba</h4>
+                <p className="text-sm text-indigo-800 dark:text-indigo-300">Descarga estos archivos demo y súbelos para probar el flujo completo</p>
+                <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {demoDbfFiles.map((archivoDemo) => (
+                    <div key={archivoDemo.key} className="rounded-xl border border-white/70 bg-white/80 p-4 shadow-sm dark:border-indigo-900/50 dark:bg-slate-900/70">
+                      <p className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">{archivoDemo.filename}</p>
+                      <p className="mt-1 min-h-10 text-xs text-slate-500 dark:text-slate-400">{archivoDemo.description}</p>
+                      <Button type="button" variant="outline" className="mt-3 h-9 w-full rounded-xl" onClick={() => descargarArchivoDemo(archivoDemo)}>
+                        <Download className="h-4 w-4 mr-2" /> Descargar
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
               {[{ key: "identifi", title: "IDENTIFI" }, { key: "respuest", title: "RESPUEST" }, { key: "claves", title: "CLAVES" }].map((item) => (
                 <div key={item.key} className="rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 p-4 space-y-3 hover:border-cyan-400/40 transition-all">
@@ -598,6 +650,9 @@ const GestionProcesos = () => {
                 </div>
               ))}
             </div>
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+              No olvides cargar los archivos al final.
+            </p>
           </div>
 
           <div className={`${panelGlass} p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4`}>
